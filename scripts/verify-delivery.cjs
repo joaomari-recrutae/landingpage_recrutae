@@ -16,8 +16,7 @@ const screenshots = process.env.QA_SCREENSHOTS || path.join(process.env.TEMP, 'r
     const published = Array.from({ length: 9 }, (_, index) => ({ slug: `conteudo-${index}`, title: `Conteúdo ${index}`, excerpt: 'Texto de verificação do blog.', tag: 'Gestão', published_at: '2026-11-10T12:00:00Z' }));
     await page.route('**/*.supabase.co/**', route => {
       if (route.request().url().includes('/analytics_events')) { events.push(route.request().postDataJSON()); return route.fulfill({ status: 201, body: '' }); }
-      const body = route.request().url().includes('/blog_posts?') ? JSON.stringify(published) : '[]';
-      return route.fulfill({ status: 200, contentType: 'application/json', body });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
     });
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
@@ -37,6 +36,10 @@ const screenshots = process.env.QA_SCREENSHOTS || path.join(process.env.TEMP, 'r
         }
       }
     }
+    // Render deterministic CMS data through the same server-side blog handler.
+    let mockBlog;
+    await require('../api/blog')({}, { setHeader() {}, end(html) { mockBlog = html; } }, async () => published);
+    await page.route(base + '/blog', route => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: mockBlog }), { times: 1 });
     await page.goto(base + '/blog');
     await page.waitForFunction(() => document.querySelectorAll('.blog-post-row').length === 9);
     assert.equal(await page.locator('.blog-post-row:visible').count(), 5);

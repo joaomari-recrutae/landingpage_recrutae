@@ -16,7 +16,9 @@ Eventos: `page_view`, `cta_click`, `form_start`, `form_validation_error`, `form_
 
 ## Conteúdo e busca
 
-Artigos individuais, indústrias e posições chegam completos no HTML. O blog consulta os posts publicados no CMS. Para um artigo desconhecido, indisponibilidade temporária do CMS responde 503 e inexistência confirmada responde 404. Artigos despublicados não têm cópia estática na landing.
+O índice do blog, os artigos, as indústrias e as posições chegam no HTML. Blog e artigos consultam os posts publicados no CMS. Para um artigo desconhecido, indisponibilidade temporária do CMS responde 503 e inexistência confirmada responde 404. Artigos despublicados não têm cópia estática na landing.
+
+`data/wordpress-recovery.json` registra a captura de 10/08/2026 e os 51 artigos recuperados, incluindo 22 de 2026. O texto, a assinatura publicada, a data e o endereço original foram extraídos das páginas arquivadas. A lista identifica também o artigo sem corpo na captura. As capas não estavam disponíveis no arquivo consultado. Os endereços das páginas recuperadas redirecionam para os novos canonicals. A verificação do deploy compara o texto dos artigos com os hashes do arquivo de recuperação.
 
 Os catálogos estão em `data/industries.json`, `data/positions.json` e `data/position-aliases.json`. Novas páginas e artigos também precisam entrar no sitemap. Na migração do WordPress, use somente posts publicados da fonte original, preservando autoria, datas e mídia. Mapeie os endereços antigos para cada artigo migrado antes de adicionar os redirecionamentos. Os dados institucionais ficam em `data/organization.json`. Após alterá-los, execute `npm run metadata` e publique as páginas atualizadas.
 

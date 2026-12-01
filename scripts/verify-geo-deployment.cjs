@@ -4,6 +4,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
+const { load } = require('cheerio');
+const archive = require('../data/wordpress-recovery.json');
+const originals = new Map(archive.articles.map(article => [article.slug, article]));
+const normalize = text => text.replace(/\s+/g, ' ').trim();
 const base = (process.argv[2] || 'https://www.recrutae.com.br').replace(/\/$/, '');
 const headers = {};
 if (process.argv.includes('--preview')) {
@@ -43,7 +48,18 @@ const canonical = html => html.match(/<link rel="canonical" href="([^"]+)"/)[1].
       assert.ok(schema['@graph'].some(item => item['@type'] === 'WebPage' && item.url === expected));
       if (url.search) {
         assert.ok(!/<h1[^>]*>\s*Carregando/i.test(html), `Content must be rendered on the server: ${expected}`);
-        if (url.searchParams.has('post')) assert.ok(schema['@graph'].some(item => item['@type'] === 'Article' && item.headline), expected);
+        if (url.searchParams.has('post')) {
+          const article = schema['@graph'].find(item => item['@type'] === 'Article' && item.headline);
+          assert.ok(article, expected);
+          const recovered = originals.get(url.searchParams.get('post'));
+          if (recovered) {
+            assert.equal(article.headline, recovered.title, expected);
+            assert.equal(article.datePublished, recovered.publishedAt.slice(0, 10), expected);
+            if (recovered.author) assert.equal(article.author.name, recovered.author, expected);
+            const $ = load(html);
+            assert.equal(createHash('sha256').update(normalize($('.article-body').text())).digest('hex'), recovered.textSha256, expected);
+          }
+        }
       }
       const socialUrls = [...html.matchAll(/<meta property="(?:og:url|twitter:url)" content="([^"]+)"/g)];
       assert.ok(socialUrls.length > 0, `Social URL missing: ${expected}`);
@@ -58,6 +74,7 @@ const canonical = html => html.match(/<link rel="canonical" href="([^"]+)"/)[1].
   await Promise.all(Array.from({ length: 6 }, worker));
   for (const [legacy, expected] of [
     ['/blog.html', '/blog'],
+    ['/blog.html', '/blog'],
     ['/blog-post.html?post=custo-cadeira-vazia', '/blog-post?post=custo-cadeira-vazia'],
     ['/industria-template.html?ind=games', '/industria-template?ind=games'],
     ['/posicao-template.html?pos=vendas', '/posicao-template?pos=vendas'],
@@ -67,6 +84,15 @@ const canonical = html => html.match(/<link rel="canonical" href="([^"]+)"/)[1].
     assert.equal(response.status, 308, legacy);
     assert.equal(response.headers.get('location'), expected, legacy);
   }
+  const blog = load(await (await request(base + '/blog')).text());
+  const listed = new Set(blog('.blog-post-row').map((_, element) => blog(element).attr('href')).get());
+  for (const original of archive.articles) assert.ok(listed.has(`/blog-post?post=${original.slug}`), original.slug);
+  await Promise.all(archive.articles.map(async original => {
+    const former = new URL(original.source);
+    const response = await request(base + former.pathname);
+    assert.equal(response.status, 308, former.pathname);
+    assert.equal(response.headers.get('location'), new URL(original.canonical).pathname + new URL(original.canonical).search, former.pathname);
+  }));
   const admin = await request(`${base}/admin-login`);
   assert.equal(admin.status, 200, 'Existing admin alias');
   for (const route of ['/nao-encontrado', '/uma/pasta/profunda/nao-encontrada', '/industria-template?ind=nao-existe', '/posicao-template?pos=nao-existe']) {
@@ -75,8 +101,7 @@ const canonical = html => html.match(/<link rel="canonical" href="([^"]+)"/)[1].
     assert.ok((await response.text()).includes('Essa página faltou à entrevista.'), route);
   }
   for (const route of ['/fonts.css', '/analytics.js', '/assets/fonts/bricolage-grotesque-latin.woff2', '/assets/fonts/dm-sans-latin.woff2']) assert.equal((await request(base + route)).status, 200, route);
-  const terms = require('cheerio').load(await (await request(base + '/condicoes-gerais-de-contratacao')).text());
-  const normalize = text => text.replace(/\s+/g, ' ').trim();
+  const terms = load(await (await request(base + '/condicoes-gerais-de-contratacao')).text());
   assert.deepEqual(terms('[data-source-paragraph]').map((_, element) => normalize(terms(element).text())).get(), require('../data/contract-terms.json').paragraphs.map(normalize));
   assert.equal(terms('#copyTermsLink, #termsShareUrl').length, 0);
   assert.equal(terms('.terms-hero button, .terms-hero a').length, 0);
@@ -86,5 +111,5 @@ const canonical = html => html.match(/<link rel="canonical" href="([^"]+)"/)[1].
   assert.equal(pdf.status, 200, 'Download PDF');
   assert.match(pdf.headers.get('content-type'), /^application\/pdf/);
   assert.deepEqual(Buffer.from(await pdf.arrayBuffer()), fs.readFileSync(path.resolve(__dirname, '..' + pdfPath)), 'Published PDF matches the verified original');
-  console.log(`PASS ${base}: three exact files, ${checked} sitemap URLs return 200 without redirects and with matching canonical/social URLs, clean internal links, five legacy redirects preserve queries, admin alias responds; all 67 legal paragraphs and the exact downloadable PDF match.`);
+  console.log(`PASS ${base}: ${checked} URLs verified; ${archive.articles.length} restored WordPress articles match their archived text, dates, author, index and redirects; admin and contract download respond.`);
 })().catch(error => { console.error(error.message); process.exitCode = 1; });
