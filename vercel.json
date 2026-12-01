@@ -5,7 +5,7 @@
   "buildCommand": "npm run build",
   "functions": {
     "api/*.js": {
-      "includeFiles": "{templates/*.html,data/*.json,blog-data.js,404.html,.generated/*.cjs}"
+      "includeFiles": "{templates/*.html,data/*.json,404.html,.generated/*.cjs}"
     }
   },
   "redirects": [

@@ -15,7 +15,7 @@ const canonical = html => html.match(/<link rel="canonical" href="([^"]+)"/)[1];
 const publicFiles = [
   ...fs.readdirSync(path.resolve(__dirname, '..')),
   ...fs.readdirSync(path.resolve(__dirname, '../templates')),
-].filter(file => file.endsWith('.html') && !file.startsWith('painel-') && file !== '404.html');
+].filter(file => file.endsWith('.html') && !file.startsWith('painel-') && !['404.html', 'blog-post.html'].includes(file));
 
 test('os arquivos fornecidos respondem na raiz pública e o sitemap lista URLs canônicas únicas', async () => {
   for (const name of ['robots.txt', 'sitemap.xml', 'llms.txt']) {
@@ -25,8 +25,8 @@ test('os arquivos fornecidos respondem na raiz pública e o sitemap lista URLs c
     if (name === 'robots.txt') assert.match(text, /Sitemap: https:\/\/www\.recrutae\.com\.br\/sitemap\.xml/);
     if (name === 'sitemap.xml') {
       const urls = [...text.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
-      assert.equal(urls.length, 45);
-      assert.equal(new Set(urls).size, 45);
+      assert.equal(urls.filter(url => !new URL(url).searchParams.has('post')).length, 37);
+      assert.equal(new Set(urls).size, urls.length);
       for (const url of urls) {
         assert.equal(new URL(url).origin, 'https://www.recrutae.com.br');
         assert.ok(!url.includes('.html'), url);
@@ -41,7 +41,7 @@ test('páginas públicas entregam canonicals limpos no www e links internos sem 
     const response = await fetch(base + pathname);
     assert.equal(response.status, 200, pathname);
     const html = await response.text();
-    const expected = pathname === '/blog-post' ? 'https://www.recrutae.com.br/blog-post?post=engenharia-da-escolha' : `https://www.recrutae.com.br${pathname}`;
+    const expected = `https://www.recrutae.com.br${pathname}`;
     assert.equal(canonical(html), expected, file);
     for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
       const url = new URL(href.replaceAll('&amp;', '&'), `https://www.recrutae.com.br${pathname}`);
@@ -51,8 +51,6 @@ test('páginas públicas entregam canonicals limpos no www e links internos sem 
 });
 
 for (const [route, expected] of [
-  ['/blog-post?post=custo-cadeira-vazia&utm_source=teste', 'https://www.recrutae.com.br/blog-post?post=custo-cadeira-vazia'],
-  ['/blog-post?post=ia-no-recrutamento', 'https://www.recrutae.com.br/blog-post?post=ia-no-recrutamento'],
   ['/industria-template?ind=tecnologia&utm_campaign=teste', 'https://www.recrutae.com.br/industria-template?ind=tecnologia'],
   ['/industria-template?ind=games', 'https://www.recrutae.com.br/industria-template?ind=games'],
   ['/posicao-template?pos=bancos-financeiros', 'https://www.recrutae.com.br/posicao-template?pos=bancos-financeiros'],

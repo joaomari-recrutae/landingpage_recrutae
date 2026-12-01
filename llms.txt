@@ -28,14 +28,6 @@ A Recrutaê publica páginas de indústria (Tecnologia, Telecom, Mídia, Varejo,
 ## Conteúdo
 
 - [Blog](https://www.recrutae.com.br/blog): artigos sobre recrutamento, liderança e mercado digital
-- [A Engenharia da Escolha no Recrutamento Executivo](https://www.recrutae.com.br/blog-post?post=engenharia-da-escolha) (22/05/2026)
-- [O Custo Invisível da Cadeira Vazia](https://www.recrutae.com.br/blog-post?post=custo-cadeira-vazia) (15/05/2026)
-- [Middle Management: o perfil mais disputado de 2026](https://www.recrutae.com.br/blog-post?post=middle-management-2026) (08/05/2026)
-- [Como a IA está acelerando o recrutamento sem perder o fator humano](https://www.recrutae.com.br/blog-post?post=ia-no-recrutamento) (01/05/2026)
-- [5 sinais de que seu processo de R&S está desatualizado](https://www.recrutae.com.br/blog-post?post=5-sinais-rs-desatualizado) (22/04/2026)
-- [Employer Branding: Como atrair os melhores talentos](https://www.recrutae.com.br/blog-post?post=employer-branding-talentos) (10/04/2026)
-- [Retenção de Talentos em Tempos de Alta Rotatividade](https://www.recrutae.com.br/blog-post?post=retencao-de-talentos) (03/04/2026)
-- [A Importância da Diversidade e Inclusão na Liderança](https://www.recrutae.com.br/blog-post?post=diversidade-na-lideranca) (28/03/2026)
 
 ## Optional
 

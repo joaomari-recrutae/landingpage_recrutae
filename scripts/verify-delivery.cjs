@@ -21,7 +21,7 @@ const screenshots = process.env.QA_SCREENSHOTS || path.join(process.env.TEMP, 'r
     });
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
-      for (const route of ['/', '/blog', '/blog-post?post=custo-cadeira-vazia', '/industria-template?ind=tecnologia', '/posicao-template?pos=vendas', '/uma/pasta/pagina-ausente']) {
+      for (const route of ['/', '/blog', '/industria-template?ind=tecnologia', '/posicao-template?pos=vendas', '/uma/pasta/pagina-ausente']) {
         const response = await page.goto(base + route);
         assert.equal(response.status(), route.includes('pagina-ausente') ? 404 : 200, route);
         await page.evaluate(() => document.fonts.ready);
@@ -59,7 +59,7 @@ const screenshots = process.env.QA_SCREENSHOTS || path.join(process.env.TEMP, 'r
     const plain = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
     await plain.route('**/*.woff2', route => route.abort());
     const fallback = await plain.newPage();
-    for (const route of ['/', '/blog-post?post=custo-cadeira-vazia', '/industria-template?ind=tecnologia', '/posicao-template?pos=vendas', '/uma/pasta/pagina-ausente']) {
+    for (const route of ['/', '/blog', '/industria-template?ind=tecnologia', '/posicao-template?pos=vendas', '/uma/pasta/pagina-ausente']) {
       await fallback.goto(base + route);
       assert.equal(await fallback.locator('h1').isVisible(), true);
       const hidden = await fallback.locator('.animate-up, .hero-anim').evaluateAll(elements => elements.filter(element => getComputedStyle(element).opacity === '0').length);
@@ -68,6 +68,6 @@ const screenshots = process.env.QA_SCREENSHOTS || path.join(process.env.TEMP, 'r
     await fallback.getByRole('link', { name: 'Voltar à página inicial' }).click();
     assert.equal(new URL(fallback.url()).pathname, '/');
     await plain.close();
-    console.log('PASS: 6 routes x 3 widths, blog refresh/search/pagination, OS campaign attribution, overlay restore, no runtime errors, content and 404 recovery without JavaScript or webfonts. Screenshots: ' + screenshots);
+    console.log('PASS: 5 routes x 3 widths, blog refresh/search/pagination, OS campaign attribution, overlay restore, no runtime errors, content and 404 recovery without JavaScript or webfonts. Screenshots: ' + screenshots);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

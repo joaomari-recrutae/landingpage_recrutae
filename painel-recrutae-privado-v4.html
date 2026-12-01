@@ -745,16 +745,25 @@ body {
       <img src="assets/logos/Recrutae horizontal 2026.png" alt="Recrutaê">
       <p>Painel Administrativo</p>
     </div>
+    <form id="login-form">
     <div class="field">
-      <label>Email</label>
+      <label for="login-email">Email</label>
       <input type="email" id="login-email" placeholder="admin@recrutae.com.br" autocomplete="email">
     </div>
     <div class="field">
-      <label>Senha</label>
+      <label for="login-password">Senha</label>
       <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password">
     </div>
-    <button class="btn-login" id="btn-login" onclick="doLogin()">Entrar</button>
-    <div class="login-error" id="login-error"></div>
+    <button class="btn-login" id="btn-login" type="submit">Entrar</button>
+    </form>
+    <form id="invite-form" hidden>
+      <div class="field">
+        <label for="invite-password">Crie sua senha (mínimo de 12 caracteres)</label>
+        <input type="password" id="invite-password" required minlength="12" autocomplete="new-password">
+      </div>
+      <button class="btn-login" type="submit">Ativar acesso</button>
+    </form>
+    <div class="login-error" id="login-error" role="status" aria-live="polite"></div>
   </div>
 </div>
 
@@ -922,14 +931,67 @@ const SUPABASE_URL  = 'https://niqouquemmtaokciaxpn.supabase.co';
 const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5pcW91cXVlbW10YW9rY2lheHBuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5OTMyNzYsImV4cCI6MjA5NTU2OTI3Nn0.v7j1VxmRIIgxla9MEamhlDyGJNlRLAjC_GYkJyIG3w0';
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+const inviteForm = document.getElementById('invite-form');
+const loginForm = document.getElementById('login-form');
+const inviteToken = new URLSearchParams(location.hash.slice(1)).get('convite');
+let activationClient;
+let invitedUser;
 
 let allLeads = [];
 
 // ── Auth ──────────────────────────────────────────────────────────────────
 async function init() {
+  if (inviteToken) {
+    loginForm.hidden = true;
+    inviteForm.hidden = false;
+    return;
+  }
   const { data: { session } } = await sb.auth.getSession();
-  if (session) showApp(session.user);
+  if (session?.user.app_metadata?.landing_admin === true) showApp(session.user);
+  else if (session) {
+    const { data } = await sb.auth.refreshSession();
+    if (data.user?.app_metadata?.landing_admin === true) showApp(data.user);
+  }
 }
+
+inviteForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = inviteForm.querySelector('button');
+  const status = document.getElementById('login-error');
+  button.disabled = true;
+  status.textContent = '';
+  try {
+    // Keep the invite session separate from any account already signed in here.
+    if (!invitedUser) {
+      activationClient ||= supabase.createClient(SUPABASE_URL, SUPABASE_ANON, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'recrutae-admin-invite' }
+      });
+      const { data, error } = await activationClient.auth.verifyOtp({ token_hash: inviteToken, type: 'invite' });
+      if (error || data.user?.app_metadata?.landing_admin !== true) {
+        status.textContent = 'Convite inválido ou expirado. Solicite um novo convite.';
+        return;
+      }
+      invitedUser = data.user;
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    const { error: passwordError } = await activationClient.auth.updateUser({ password: document.getElementById('invite-password').value });
+    if (passwordError) {
+      status.textContent = 'Não foi possível salvar a senha. Tente outra senha sem fechar esta página.';
+      return;
+    }
+    await activationClient.auth.signOut({ scope: 'local' });
+    inviteForm.hidden = true;
+    inviteForm.reset();
+    loginForm.hidden = false;
+    document.getElementById('login-email').value = invitedUser.email;
+    status.textContent = 'Acesso ativado. Entre com o e-mail e a senha que você criou.';
+    document.getElementById('login-password').focus();
+  } catch {
+    status.textContent = 'Não foi possível concluir a ativação. Tente novamente sem fechar esta página.';
+  } finally {
+    button.disabled = false;
+  }
+});
 
 async function doLogin() {
   const email    = document.getElementById('login-email').value.trim();
@@ -941,17 +1003,20 @@ async function doLogin() {
   btn.disabled = true;
   btn.textContent = 'Entrando…';
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
-  if (error) {
-    errEl.textContent = 'Credenciais inválidas. Verifique email e senha.';
-    btn.disabled = false;
-    btn.textContent = 'Entrar';
+  btn.disabled = false;
+  btn.textContent = 'Entrar';
+  if (error) { errEl.textContent = 'Credenciais inválidas. Verifique email e senha.'; return; }
+  if (data.user?.app_metadata?.landing_admin !== true) {
+    await sb.auth.signOut({ scope: 'local' });
+    errEl.textContent = 'Esta conta não tem acesso ao painel.';
     return;
   }
   showApp(data.user);
 }
 
-document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && document.getElementById('login-screen').style.display !== 'none') doLogin();
+loginForm.addEventListener('submit', event => {
+  event.preventDefault();
+  doLogin();
 });
 
 async function doLogout() {

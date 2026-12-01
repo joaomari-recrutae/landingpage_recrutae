@@ -4,7 +4,7 @@ const http = require('node:http');
 const serveTemplate = require('../lib/seo-template.cjs');
 
 async function render(page, parameter, query, loadPost = async () => null) {
-  const server = http.createServer((req, res) => Promise.resolve(serveTemplate(req, res, page, parameter, page === 'blog-post' ? 'engenharia-da-escolha' : '', { loadPost })).catch(error => { res.statusCode = 500; res.end(error.message); }));
+  const server = http.createServer((req, res) => Promise.resolve(serveTemplate(req, res, page, parameter, '', { loadPost })).catch(error => { res.statusCode = 500; res.end(error.message); }));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   try {
     const response = await fetch(`http://127.0.0.1:${server.address().port}/${page}${query}`);
@@ -12,12 +12,12 @@ async function render(page, parameter, query, loadPost = async () => null) {
   } finally { await new Promise(resolve => server.close(resolve)); }
 }
 
-test('artigo estático chega com título e corpo correspondentes sem JavaScript', async () => {
-  const result = await render('blog-post', 'post', '?post=custo-cadeira-vazia');
-  assert.equal(result.status, 200);
-  assert.match(result.html, /<title>O Custo Invisível da Cadeira Vazia \| Recrutaê Blog<\/title>/);
-  assert.match(result.html, /<h1[^>]*>O Custo Invisível da Cadeira Vazia<\/h1>/);
-  assert.ok(result.html.includes('Perda de Oportunidade:'), 'O corpo deve pertencer ao artigo solicitado');
+test('um artigo retirado do CMS e a rota sem slug não voltam pelo fallback estático', async () => {
+  for (const query of ['', '?post=custo-cadeira-vazia']) {
+    const result = await render('blog-post', 'post', query);
+    assert.equal(result.status, 404);
+    assert.ok(!result.html.includes('O Custo Invisível da Cadeira Vazia'));
+  }
 });
 
 test('indústria e posição chegam completas no HTML, sem placeholders de carregamento', async () => {
@@ -34,7 +34,7 @@ test('indústria e posição chegam completas no HTML, sem placeholders de carre
 });
 
 test('post publicado no CMS é renderizado e HTML perigoso é removido', async () => {
-  const result = await render('blog-post', 'post', '?post=publicado-no-cms', async () => ({
+  const result = await render('blog-post', 'post', '?post=publicado-no-cms&utm_source=teste', async () => ({
     slug: 'publicado-no-cms', title: 'Título do CMS', excerpt: 'Descrição do artigo', tag: 'Gestão',
     content_html: '<p>Conteúdo publicado</p><script>alert(1)</script><a href="javascript:alert(1)">link</a><img src="/assets/logos/favicon-square.png" onerror="alert(1)">',
     published_at: '2026-11-10T12:00:00Z', author_name: 'Equipe Recrutaê', read_time: '4 min de leitura',
@@ -42,6 +42,7 @@ test('post publicado no CMS é renderizado e HTML perigoso é removido', async (
   assert.equal(result.status, 200);
   assert.match(result.html, /<h1[^>]*>Título do CMS<\/h1>/);
   assert.match(result.html, /Conteúdo publicado/);
+  assert.match(result.html, /rel="canonical" href="https:\/\/www.recrutae.com.br\/blog-post\?post=publicado-no-cms"/);
   assert.ok(!result.html.includes('javascript:alert'));
   assert.ok(!result.html.includes('onerror='));
   assert.ok(!result.html.includes('<script>alert(1)</script>'));

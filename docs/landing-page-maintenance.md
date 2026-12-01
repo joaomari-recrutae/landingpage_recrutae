@@ -16,9 +16,9 @@ Eventos: `page_view`, `cta_click`, `form_start`, `form_validation_error`, `form_
 
 ## Conteúdo e busca
 
-Artigos, indústrias e posições chegam completos no HTML. O blog consulta somente posts publicados, limita a espera e preserva o conteúdo estático ou a última cópia pública se o CMS falhar. Para um artigo desconhecido, indisponibilidade temporária do CMS responde 503; inexistência confirmada responde 404.
+Artigos individuais, indústrias e posições chegam completos no HTML. O blog consulta os posts publicados no CMS. Para um artigo desconhecido, indisponibilidade temporária do CMS responde 503 e inexistência confirmada responde 404. Artigos despublicados não têm cópia estática na landing.
 
-`blog-data.js` é o conteúdo estático de contingência; os catálogos estão em `data/industries.json`, `data/positions.json` e `data/position-aliases.json`. Novas páginas/artigos também precisam entrar no sitemap. Os dados institucionais ficam em `data/organization.json`: após alterar, execute `npm run metadata` e publique as páginas atualizadas.
+Os catálogos estão em `data/industries.json`, `data/positions.json` e `data/position-aliases.json`. Novas páginas e artigos também precisam entrar no sitemap. Na migração do WordPress, use somente posts publicados da fonte original, preservando autoria, datas e mídia. Mapeie os endereços antigos para cada artigo migrado antes de adicionar os redirecionamentos. Os dados institucionais ficam em `data/organization.json`. Após alterá-los, execute `npm run metadata` e publique as páginas atualizadas.
 
 O resultado da busca gratuita não deve afirmar quantidade real de candidatos a partir de uma estimativa da IA. Sem uma contagem verificada da base, a interface confirma o recebimento do briefing e encaminha o contato ao consultor.
 
