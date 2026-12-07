@@ -2158,6 +2158,9 @@ ul { list-style: none; }
   margin: 8px 0 18px;
 }
 .blog-hero-title em { font-style: normal; color: var(--gold); }
+@media (max-width: 600px) {
+  .blog-hero-title { font-size: clamp(30px, 10vw, 48px); }
+}
 .blog-hero-right { padding-bottom: 6px; }
 
 .blog-search-bar {

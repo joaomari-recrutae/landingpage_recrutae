@@ -1,12 +1,13 @@
 // Recrutaê — Supabase Edge Function: submit-contact
 // Recebe os dados dos formulários, salva no banco (tabela contact_leads —
-// visível no admin) e envia ao recrutador somente os leads comerciais.
+// visível no admin) e envia um aviso por e-mail para cada lead comercial.
 //
 // Deploy: supabase functions deploy submit-contact --no-verify-jwt
 //
 // Env vars (configuradas via deploy.js / dashboard):
 //   RESEND_API_KEY      — envio de email
-//   RECRUITER_EMAIL     — destinatário dos leads
+//   CONTACT_RECIPIENT_EMAIL — destinatário dos avisos do formulário de contato
+//   RECRUITER_EMAIL         — destinatário padrão quando o específico não está definido
 //   RESEND_FROM_EMAIL   — remetente verificado no Resend
 //   SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY são injetados automaticamente.
 
@@ -70,10 +71,11 @@ serve(async (req: Request) => {
     // ── 2. Enviar email via Resend ────────────────────────────────────────
     const sendLeadEmail = shouldSendLeadEmail({ contactKind, types, sourcePage: source });
     let emailStatus = sendLeadEmail ? "not_sent" : "suppressed_candidate";
-    const recruiterEmail = Deno.env.get("RECRUITER_EMAIL") || "";
-    const fromEmail      = Deno.env.get("RESEND_FROM_EMAIL") || "onboarding@resend.dev";
+    const contactRecipient = Deno.env.get("CONTACT_RECIPIENT_EMAIL")?.trim() ||
+      Deno.env.get("RECRUITER_EMAIL")?.trim() || "";
+    const fromEmail = Deno.env.get("RESEND_FROM_EMAIL") || "onboarding@resend.dev";
 
-    if (recruiterEmail && sendLeadEmail) {
+    if (contactRecipient && sendLeadEmail) {
       const typeLabel = types.length
         ? types.map((t: string) => (t === "empresa" ? "Empresa" : t === "candidato" ? "Candidato" : t)).join(" · ")
         : "—";
@@ -123,7 +125,7 @@ serve(async (req: Request) => {
         },
         body: JSON.stringify({
           from: fromEmail,
-          to: [recruiterEmail],
+          to: [contactRecipient],
           reply_to: email,
           subject: `[Contato] ${name}${company ? " · " + company : ""}`,
           html,
