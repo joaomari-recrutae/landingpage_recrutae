@@ -1,5 +1,4 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.SITE_URL || 'http://127.0.0.1:4173';
 
@@ -12,7 +11,9 @@ const base = process.env.SITE_URL || 'http://127.0.0.1:4173';
     // Keep analytics and browser-side requests isolated from production writes.
     await page.route('**/*.supabase.co/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
     const titles = { post: new Set(), ind: new Set(), pos: new Set() };
-    const urls = [...fs.readFileSync('sitemap.xml', 'utf8').matchAll(/<loc>(.*?)<\/loc>/g)].map(match => new URL(match[1]));
+    const sitemap = await fetch(base + '/sitemap.xml');
+    assert.equal(sitemap.status, 200);
+    const urls = [...(await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(match => new URL(match[1]));
     for (const url of urls) {
       const response = await page.goto(base + url.pathname + url.search);
       assert.equal(response.status(), 200, url.href);
@@ -20,10 +21,10 @@ const base = process.env.SITE_URL || 'http://127.0.0.1:4173';
       const heading = (await page.locator('h1').innerText()).trim();
       assert.ok(heading && !/não encontrad/i.test(heading), url.href);
       for (const key of Object.keys(titles)) {
-        if (url.searchParams.has(key)) titles[key].add(heading);
+        if (key === 'post' ? url.pathname.startsWith('/blog/') : url.searchParams.has(key)) titles[key].add(heading);
       }
     }
-    assert.equal(titles.post.size, urls.filter(url => url.searchParams.has('post')).length, 'All listed articles render distinct content');
+    assert.equal(titles.post.size, urls.filter(url => url.pathname.startsWith('/blog/')).length, 'All listed articles render distinct content');
     assert.equal(titles.ind.size, 14, 'All fourteen industries render distinct content');
     assert.equal(titles.pos.size, 14, 'All fourteen positions render distinct content');
     assert.deepEqual(errors, []);

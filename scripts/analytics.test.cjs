@@ -9,12 +9,12 @@ test('atribuição de campanha persiste entre páginas sem capturar email nem qu
   const fetch = async (url, options) => { events.push(JSON.parse(options.body)); return { ok: true }; };
   const first = createAnalytics({ endpoint: 'https://events.example', key: 'public-key', storage, location: new URL('https://www.recrutae.com.br/?utm_source=google&utm_medium=cpc&utm_campaign=recrutamento&email=privado@example.com'), referrer: 'https://www.google.com/search?q=privado', fetch });
   await first.track('page_view');
-  const next = createAnalytics({ endpoint: 'https://events.example', key: 'public-key', storage, location: new URL('https://www.recrutae.com.br/blog-post?post=custo-cadeira-vazia'), referrer: 'https://www.recrutae.com.br/', fetch });
+  const next = createAnalytics({ endpoint: 'https://events.example', key: 'public-key', storage, location: new URL('https://www.recrutae.com.br/blog/custo-cadeira-vazia'), referrer: 'https://www.recrutae.com.br/', fetch });
   await next.contact('company', 'contactForm');
   assert.equal(events[1].event_type, 'generate_lead');
   assert.equal(events[1].meta.attribution.source, 'google');
   assert.equal(events[1].meta.attribution.campaign, 'recrutamento');
-  assert.equal(events[1].page, '/blog-post?post=custo-cadeira-vazia');
+  assert.equal(events[1].page, '/blog/custo-cadeira-vazia');
   assert.ok(!JSON.stringify(events).includes('privado'));
   assert.equal(events[0].session_id, events[1].session_id);
 });

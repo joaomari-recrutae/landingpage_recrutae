@@ -3,6 +3,7 @@ const { before, after, test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createSiteServer } = require('./serve-site.cjs');
+const content = require('../lib/content-store.cjs');
 const server = createSiteServer();
 let base;
 before(async () => {
@@ -17,7 +18,10 @@ const publicFiles = [
   ...fs.readdirSync(path.resolve(__dirname, '../templates')),
 ].filter(file => file.endsWith('.html') && !file.startsWith('painel-') && !['404.html', 'blog-post.html'].includes(file));
 
-test('os arquivos fornecidos respondem na raiz pública e o sitemap lista URLs canônicas únicas', async () => {
+test('os arquivos respondem na raiz pública e o sitemap inclui artigos publicados por URL limpa', async t => {
+  t.mock.method(content, 'loadPosts', async () => [
+    { slug: 'artigo-publicado-recentemente' }, { slug: 'artigo-publicado-recentemente' }, { slug: '#inválido' },
+  ]);
   for (const name of ['robots.txt', 'sitemap.xml', 'llms.txt']) {
     const response = await fetch(`${base}/${name}`);
     assert.equal(response.status, 200, name);
@@ -25,11 +29,15 @@ test('os arquivos fornecidos respondem na raiz pública e o sitemap lista URLs c
     if (name === 'robots.txt') assert.match(text, /Sitemap: https:\/\/www\.recrutae\.com\.br\/sitemap\.xml/);
     if (name === 'sitemap.xml') {
       const urls = [...text.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
-      assert.equal(urls.filter(url => !new URL(url).searchParams.has('post')).length, 37);
+      assert.match(response.headers.get('content-type'), /application\/xml/);
+      assert.equal(urls.length, 38);
+      assert.equal(urls.filter(url => new URL(url).pathname.startsWith('/blog/')).length, 1);
+      assert.ok(urls.includes('https://www.recrutae.com.br/blog/artigo-publicado-recentemente'));
       assert.equal(new Set(urls).size, urls.length);
       for (const url of urls) {
         assert.equal(new URL(url).origin, 'https://www.recrutae.com.br');
         assert.ok(!url.includes('.html'), url);
+        assert.ok(!url.includes('blog-post?'), url);
       }
     }
   }

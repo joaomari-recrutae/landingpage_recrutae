@@ -23,7 +23,7 @@ const request = url => fetch(url, { headers, redirect: 'manual', signal: AbortSi
 const canonical = html => html.match(/<link rel="canonical" href="([^"]+)"/)[1].replaceAll('&amp;', '&');
 
 (async () => {
-  for (const name of ['robots.txt', 'sitemap.xml', 'llms.txt']) {
+  for (const name of ['robots.txt', 'llms.txt']) {
     const response = await request(`${base}/${name}`);
     assert.equal(response.status, 200, name);
     // Git on Windows can use CRLF while Vercel's Linux checkout uses LF.
@@ -31,7 +31,14 @@ const canonical = html => html.match(/<link rel="canonical" href="([^"]+)"/)[1].
     const supplied = fs.readFileSync(path.resolve(__dirname, '..', name), 'utf8').replaceAll('\r\n', '\n');
     assert.equal(published, supplied, `${name}: published content`);
   }
-  const urls = [...fs.readFileSync(path.resolve(__dirname, '../sitemap.xml'), 'utf8').matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
+  const sitemap = await request(`${base}/sitemap.xml`);
+  assert.equal(sitemap.status, 200, 'sitemap.xml');
+  assert.match(sitemap.headers.get('content-type'), /^application\/xml/);
+  const urls = [...(await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
+  assert.equal(new Set(urls).size, urls.length, 'Duplicate sitemap entries');
+  const listedPosts = new Set(urls.map(url => new URL(url)).filter(url => url.pathname.startsWith('/blog/')).map(url => url.pathname));
+  assert.ok(listedPosts.size >= archive.articles.length, 'Published articles in sitemap');
+  assert.ok(urls.every(url => !url.includes('/blog-post?')), 'Sitemap uses clean article paths');
   let checked = 0;
   async function worker() {
     while (urls.length) {
@@ -46,12 +53,12 @@ const canonical = html => html.match(/<link rel="canonical" href="([^"]+)"/)[1].
       assert.ok(data, `Structured data missing: ${expected}`);
       const schema = JSON.parse(data[1]);
       assert.ok(schema['@graph'].some(item => item['@type'] === 'WebPage' && item.url === expected));
-      if (url.search) {
+      if (url.search || url.pathname.startsWith('/blog/')) {
         assert.ok(!/<h1[^>]*>\s*Carregando/i.test(html), `Content must be rendered on the server: ${expected}`);
-        if (url.searchParams.has('post')) {
+        if (url.pathname.startsWith('/blog/')) {
           const article = schema['@graph'].find(item => item['@type'] === 'Article' && item.headline);
           assert.ok(article, expected);
-          const recovered = originals.get(url.searchParams.get('post'));
+          const recovered = originals.get(url.pathname.slice('/blog/'.length));
           if (recovered) {
             assert.equal(article.headline, recovered.title, expected);
             assert.equal(article.datePublished, recovered.publishedAt.slice(0, 10), expected);
@@ -74,11 +81,14 @@ const canonical = html => html.match(/<link rel="canonical" href="([^"]+)"/)[1].
   await Promise.all(Array.from({ length: 6 }, worker));
   for (const [legacy, expected] of [
     ['/blog.html', '/blog'],
-    ['/blog.html', '/blog'],
-    ['/blog-post.html?post=custo-cadeira-vazia', '/blog-post?post=custo-cadeira-vazia'],
+    ['/blog-post?post=o-gargalo-da-contratacao', '/blog/o-gargalo-da-contratacao'],
+    ['/blog-post?post=o-gargalo-da-contratacao&utm_source=teste', '/blog/o-gargalo-da-contratacao?utm_source=teste'],
+    ['/blog-post.html?post=o-gargalo-da-contratacao', '/blog-post?post=o-gargalo-da-contratacao'],
     ['/industria-template.html?ind=games', '/industria-template?ind=games'],
     ['/posicao-template.html?pos=vendas', '/posicao-template?pos=vendas'],
-    ['/templates/blog-post?post=custo-cadeira-vazia', '/blog-post?post=custo-cadeira-vazia'],
+    ['/templates/blog-post?post=o-gargalo-da-contratacao', '/blog-post?post=o-gargalo-da-contratacao'],
+    ['/templates/blog-post.html?post=o-gargalo-da-contratacao', '/templates/blog-post?post=o-gargalo-da-contratacao'],
+    ['/blog/o-gargalo-da-contratacao/', '/blog/o-gargalo-da-contratacao'],
   ]) {
     const response = await request(base + legacy);
     assert.equal(response.status, 308, legacy);
@@ -86,7 +96,9 @@ const canonical = html => html.match(/<link rel="canonical" href="([^"]+)"/)[1].
   }
   const blog = load(await (await request(base + '/blog')).text());
   const listed = new Set(blog('.blog-post-row').map((_, element) => blog(element).attr('href')).get());
-  for (const original of archive.articles) assert.ok(listed.has(`/blog-post?post=${original.slug}`), original.slug);
+  assert.equal(blog('.page-hero-sub').text(), 'Conteúdo sobre recrutamento e seleção para empresas que querem contratar melhor: processo seletivo, triagem, tecnologia e estratégia de RH.');
+  assert.deepEqual([...listed].sort(), [...listedPosts].sort(), 'Blog links match published article URLs in sitemap');
+  for (const original of archive.articles) assert.ok(listed.has(`/blog/${original.slug}`), original.slug);
   await Promise.all(archive.articles.map(async original => {
     const former = new URL(original.source);
     const response = await request(base + former.pathname);
@@ -95,7 +107,7 @@ const canonical = html => html.match(/<link rel="canonical" href="([^"]+)"/)[1].
   }));
   const admin = await request(`${base}/admin-login`);
   assert.equal(admin.status, 200, 'Existing admin alias');
-  for (const route of ['/nao-encontrado', '/uma/pasta/profunda/nao-encontrada', '/industria-template?ind=nao-existe', '/posicao-template?pos=nao-existe']) {
+  for (const route of ['/blog/artigo-inexistente', '/blog-post', '/nao-encontrado', '/uma/pasta/profunda/nao-encontrada', '/industria-template?ind=nao-existe', '/posicao-template?pos=nao-existe']) {
     const response = await request(base + route);
     assert.equal(response.status, 404, route);
     assert.ok((await response.text()).includes('Essa página faltou à entrevista.'), route);

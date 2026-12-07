@@ -15,7 +15,7 @@ test('Organization identifica a empresa com os dados institucionais públicos', 
 });
 
 test('Article preserva data real, identidade e breadcrumb; conteúdo não fecha script', () => {
-  const schema = pageSchema({ url: 'https://www.recrutae.com.br/blog-post?post=custo-cadeira-vazia', title: 'Artigo', description: 'Texto', article: { title: 'Título </script><script>alert(1)</script>', author: 'Equipe Recrutaê', date: '15 de Maio de 2026' } });
+  const schema = pageSchema({ url: 'https://www.recrutae.com.br/blog/custo-cadeira-vazia', title: 'Artigo', description: 'Texto', article: { title: 'Título </script><script>alert(1)</script>', author: 'Equipe Recrutaê', date: '15 de Maio de 2026' } });
   const serialized = serialize(schema);
   assert.ok(!serialized.includes('</script>'));
   const parsed = JSON.parse(serialized);

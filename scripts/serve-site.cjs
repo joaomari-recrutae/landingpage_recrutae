@@ -10,15 +10,25 @@ function createSiteServer() {
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
-      const rewrite = config.rewrites?.find(rule => rule.source === url.pathname);
-      const pathname = decodeURIComponent(url.pathname);
+      const redirect = config.redirects.find(rule => rule.source === url.pathname);
+      if (redirect) {
+        const target = new URL(redirect.destination, url.origin);
+        for (const [key, value] of url.searchParams) target.searchParams.append(key, value);
+        res.writeHead(redirect.permanent ? 308 : 307, { Location: target.pathname + target.search }).end();
+        return;
+      }
+      const rewrite = config.rewrites.find(rule => rule.source === url.pathname ||
+        (rule.source === '/blog/:slug' && /^\/blog\/[^/]+\/?$/.test(url.pathname)));
+      if (rewrite?.destination.startsWith('/api/')) {
+        return await require(path.join(root, `${rewrite.destination.split('?', 1)[0]}.js`))(req, res);
+      }
+      let pathname;
+      try { pathname = decodeURIComponent(url.pathname); }
+      catch { return require('../lib/seo-template.cjs').notFound(res); }
       let file = path.resolve(root, `.${pathname === '/' ? '/index.html' : pathname}`);
       if (!file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
       if (!path.extname(file)) file += '.html';
       if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
-        if (rewrite?.destination.startsWith('/api/')) {
-          return await require(path.join(root, `${rewrite.destination}.js`))(req, res);
-        }
         if (rewrite) {
           const destination = path.join(root, `${rewrite.destination}.html`);
           if (fs.existsSync(destination)) {

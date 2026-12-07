@@ -2,14 +2,15 @@ const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const cheerio = require('cheerio');
 const store = require('../lib/content-store.cjs');
+const { isBlogSlug, blogPostPath } = require('../lib/blog-urls.cjs');
 
 module.exports = async function renderBlog(req, res, loadPosts = store.loadPosts) {
   const $ = cheerio.load(readFileSync(path.join(process.cwd(), 'templates/blog.html'), 'utf8'));
   try {
     const posts = await loadPosts();
     for (const post of posts) {
-      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.slug) || typeof post.title !== 'string') continue;
-      const row = $('<a class="blog-post-row in-view">').attr('href', `/blog-post?post=${post.slug}`);
+      if (!isBlogSlug(post.slug) || typeof post.title !== 'string') continue;
+      const row = $('<a class="blog-post-row in-view">').attr('href', blogPostPath(post.slug));
       if (/^(?:https:\/\/|\/?assets\/)[^\s]+$/.test(post.cover_image || '')) {
         const thumb = $('<div class="blog-post-thumb">');
         thumb.append($('<img>').attr({ src: post.cover_image, alt: '', loading: 'lazy', width: '225', height: '150', style: 'width:100%;height:100%;object-fit:cover' }));
